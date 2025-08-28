@@ -143,7 +143,20 @@ if [[ "$GHOSTTY_SHELL_FEATURES" == *ssh-* ]]; then
             ssh_cpath_dir=$(mktemp -d "/tmp/ghostty-ssh-$ssh_user.XXXXXX" 2>/dev/null) || ssh_cpath_dir="/tmp/ghostty-ssh-$ssh_user.$$"
             ssh_cpath="$ssh_cpath_dir/socket"
 
-            if builtin echo "$ssh_terminfo" | builtin command ssh -o ControlMaster=yes -o ControlPath="$ssh_cpath" -o ControlPersist=60s "$@" '
+            # Override RemoteCommand to prevent it conflicting with the
+            # command-line executed below. 
+            #
+            # Otherwise, with RemoteCommand defined, ssh yields an error:
+            #
+            #   "Cannot execute command-line and remote command"
+            local -a xtra_opts=(
+              "RemoteCommand=none"
+              "ControlMaster=yes"
+              "ControlPath='$ssh_cpath'"
+              "ControlPersist=60s"
+            )
+
+            if builtin echo "$ssh_terminfo" | builtin command ssh "${xtra_opts[@]/#/-o }" "$@" '
               infocmp xterm-ghostty >/dev/null 2>&1 && exit 0
               command -v tic >/dev/null 2>&1 || exit 1
               mkdir -p ~/.terminfo 2>/dev/null && tic -x - 2>/dev/null && exit 0

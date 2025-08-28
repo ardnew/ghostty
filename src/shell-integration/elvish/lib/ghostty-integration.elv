@@ -150,7 +150,20 @@
             var ssh-cpath-dir = (os:temp-dir "ghostty-ssh-"$ssh-user".*")
             var ssh-cpath = $ssh-cpath-dir"/socket"
 
-            if (bool ?(echo $ssh-terminfo | (external ssh) $@ssh-opts -o ControlMaster=yes -o ControlPath=$ssh-cpath -o ControlPersist=60s $@args '
+            # Override RemoteCommand to prevent it conflicting with the
+            # command-line executed below. 
+            #
+            # Otherwise, with RemoteCommand defined, ssh yields an error:
+            #
+            #   "Cannot execute command-line and remote command"
+            var xtra-opts = []
+            set xtra-opts = (conj $xtra-opts ^
+              -o "RemoteCommand=none" ^
+              -o "ControlMaster=yes" ^
+              -o "ControlPath="$ssh-cpath ^
+              -o "ControlPersist=60s")
+
+            if (bool ?(echo $ssh-terminfo | (external ssh) $@ssh-opts $@xtra-opts $@args '
                   infocmp xterm-ghostty >/dev/null 2>&1 && exit 0
                   command -v tic >/dev/null 2>&1 || exit 1
                   mkdir -p ~/.terminfo 2>/dev/null && tic -x - 2>/dev/null && exit 0

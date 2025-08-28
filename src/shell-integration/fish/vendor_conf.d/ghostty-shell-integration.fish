@@ -139,7 +139,19 @@ function __ghostty_setup --on-event fish_prompt -d "Setup ghostty integration"
                             set ssh_cpath_dir (mktemp -d "/tmp/ghostty-ssh-$ssh_user.XXXXXX" 2>/dev/null; or echo "/tmp/ghostty-ssh-$ssh_user."(random))
                             set ssh_cpath "$ssh_cpath_dir/socket"
 
-                            if echo "$ssh_terminfo" | command ssh $ssh_opts -o ControlMaster=yes -o ControlPath="$ssh_cpath" -o ControlPersist=60s $argv '
+                            # Override RemoteCommand to prevent it conflicting with the
+                            # command-line executed below. 
+                            #
+                            # Otherwise, with RemoteCommand defined, ssh yields an error:
+                            #
+                            #   "Cannot execute command-line and remote command"
+                            set -l xtra_opts
+                            set -a xtra_opts -o RemoteCommand=none
+                            set -a xtra_opts -o ControlMaster=yes 
+                            set -a xtra_opts -o ControlPath="$ssh_cpath" 
+                            set -a xtra_opts -o ControlPersist=60s
+
+                            if echo "$ssh_terminfo" | command ssh $ssh_opts $xtra_opts $argv '
                                 infocmp xterm-ghostty >/dev/null 2>&1 && exit 0
                                 command -v tic >/dev/null 2>&1 || exit 1
                                 mkdir -p ~/.terminfo 2>/dev/null && tic -x - 2>/dev/null && exit 0
